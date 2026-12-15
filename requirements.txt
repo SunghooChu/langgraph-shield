@@ -1,0 +1,5 @@
+langgraph==1.2.20
+langgraph-prebuilt==1.1.1
+langchain-core==1.8.0
+z3-solver==5.4.1.0
+pytest==9.2.0
