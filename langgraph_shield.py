@@ -1364,11 +1364,13 @@ class Guardrail(BaseCallbackHandler):
             return
 
         accepted_ids = {call["id"] for call in accepted}
-        self._refused_tool_calls = {
+        # Merge, never replace: another ToolNode batch in the same step may
+        # hold refusals whose tool bodies have not started yet.
+        self._refused_tool_calls.update({
             call["id"]: self._refusal_reason(
                 name, graph_state, accepted, call)
             for call in calls if call["id"] not in accepted_ids
-        }
+        })
         self._observe_all(name, self._with_tool_calls(graph_state, accepted))
 
     def _send_refusal_reason(self, name, graph_state, accepted, send, index):

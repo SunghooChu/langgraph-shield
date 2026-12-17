@@ -30,7 +30,7 @@ python -m pytest -q
 python langgraph_shield.py
 ```
 
-The tests report `40 passed, 42 subtests passed`. The demo runs a small retrieve → validate → answer graph: two runs pass, a miswired graph is halted before its `answer` node runs, and a contradictory rule is refused when its monitor is built.
+All tests should pass. The demo runs a small retrieve → validate → answer graph: two runs pass, a miswired graph is halted before its `answer` node runs, and a contradictory rule is refused when its monitor is built.
 
 ## Example: refusing a bad tool call
 
@@ -136,7 +136,6 @@ The internal email is sent and the outside one is refused. The rule depends on h
 
 Confirmed by running:
 
-- Concurrent suppressed tool batches can erase each other's refusals, so a refused call can still execute.
 - Interrupt and resume resets all monitors, because LangGraph starts a new root run on resume. The end-of-run check also fires at the pause, so rules that require something eventually report a violation for a paused run.
 - ToolNodes inside subgraphs aren't detected, so their calls run without batch checks.
 - One `Guardrail` shared by overlapping runs is unsafe: each run's start resets the shared monitors.
@@ -154,7 +153,6 @@ The `Send` path and LangGraph's ToolNode v2 path have no automated tests yet.
 ## Roadmap
 
 **Next:**
-- Fix the refusal-merge bug.
 - Add tests for the `Send` and ToolNode v2 paths.
 - Turn each known gap into a regression test, or an `xfail` test until it is fixed.
 - Add property tests against independent oracles:
@@ -184,7 +182,7 @@ The `Send` path and LangGraph's ToolNode v2 path have no automated tests yet.
 ## Project layout
 
 - `langgraph_shield.py`: everything for now. The formula constructors and compiler, batch predicates, `Monitor`, `Guardrail`, and the demo.
-- `test_guardrail_z3.py`, `test_explicit_tool_nodes.py`: tests.
+- `test_guardrail_z3.py`, `test_explicit_tool_nodes.py`, `test_concurrent_tool_batches.py`: tests.
 - `example_send_gap.py`: shows the `send_router` gap from the list above.
 
 ## License
