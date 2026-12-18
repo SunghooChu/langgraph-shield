@@ -142,18 +142,16 @@ Confirmed by running:
 - A router wrapped with `send_router` that sends straight into a ToolNode skips tool-call rules. `example_send_gap.py` shows it.
 - The trace records accepted proposals, not completions, so a retried node appears twice.
 - When several safe subsets are equally large, Z3 picks one arbitrarily.
+- LangGraph's ToolNode also accepts a newer per-call payload, a plain list of tool calls. The guardrail does not support it yet: it fails closed, stopping the run with a `TypeError` before any tool executes.
 
 Found by reading the code, not yet confirmed by a test:
 
 - A tool call that is accepted and then errors still counts as having happened.
 - `Send`s that bypass `send_router`, such as `Command(goto=Send(...))`, skip `Send`-batch rules.
 
-The `Send` path and LangGraph's ToolNode v2 path have no automated tests yet.
-
 ## Roadmap
 
 **Next:**
-- Add tests for the `Send` and ToolNode v2 paths.
 - Turn each known gap into a regression test, or an `xfail` test until it is fixed.
 - Add property tests against independent oracles:
   1. A refused call stays refused whatever other batches decide.
@@ -182,7 +180,8 @@ The `Send` path and LangGraph's ToolNode v2 path have no automated tests yet.
 ## Project layout
 
 - `langgraph_shield.py`: everything for now. The formula constructors and compiler, batch predicates, `Monitor`, `Guardrail`, and the demo.
-- `test_guardrail_z3.py`, `test_explicit_tool_nodes.py`, `test_concurrent_tool_batches.py`: tests.
+- `test_guardrail_z3.py`, `test_explicit_tool_nodes.py`: tests of the engine, the predicates and the callbacks.
+- `test_send_path.py`, `test_toolnode_v2.py`, `test_concurrent_tool_batches.py`: tests that run real compiled graphs.
 - `example_send_gap.py`: shows the `send_router` gap from the list above.
 
 ## License
