@@ -30,7 +30,7 @@ python -m pytest -q
 python langgraph_shield.py
 ```
 
-All tests should pass. The demo runs a small retrieve → validate → answer graph: two runs pass, a miswired graph is halted before its `answer` node runs, and a contradictory rule is refused when its monitor is built.
+All tests should pass. The known gaps listed below are reported as expected failures (`xfailed`). The demo runs a small retrieve → validate → answer graph: two runs pass, a miswired graph is halted before its `answer` node runs, and a contradictory rule is refused when its monitor is built.
 
 ## Example: refusing a bad tool call
 
@@ -134,25 +134,21 @@ The internal email is sent and the outside one is refused. The rule depends on h
 
 ## Known gaps
 
-Confirmed by running:
+Each gap is confirmed by running. All but the solver's tie-breaking have an expected-failure test in `test_known_gaps.py`.
 
 - Interrupt and resume resets all monitors, because LangGraph starts a new root run on resume. The end-of-run check also fires at the pause, so rules that require something eventually report a violation for a paused run.
 - ToolNodes inside subgraphs aren't detected, so their calls run without batch checks.
 - One `Guardrail` shared by overlapping runs is unsafe: each run's start resets the shared monitors.
 - A router wrapped with `send_router` that sends straight into a ToolNode skips tool-call rules. `example_send_gap.py` shows it.
-- The trace records accepted proposals, not completions, so a retried node appears twice.
+- The trace records accepted proposals, not completions. A retried node appears twice, so a rule such as "run at most once" halts a legitimate retry.
+- A tool call that is accepted and then raises still counts as having happened, so it can satisfy a rule that requires that call.
+- `Send`s that bypass `send_router`, such as `Command(goto=Send(...))`, skip `Send`-batch rules.
 - When several safe subsets are equally large, Z3 picks one arbitrarily.
 - LangGraph's ToolNode also accepts a newer per-call payload, a plain list of tool calls. The guardrail does not support it yet: it fails closed, stopping the run with a `TypeError` before any tool executes.
-
-Found by reading the code, not yet confirmed by a test:
-
-- A tool call that is accepted and then errors still counts as having happened.
-- `Send`s that bypass `send_router`, such as `Command(goto=Send(...))`, skip `Send`-batch rules.
 
 ## Roadmap
 
 **Next:**
-- Turn each known gap into a regression test, or an `xfail` test until it is fixed.
 - Add property tests against independent oracles:
   1. A refused call stays refused whatever other batches decide.
   2. Monitor verdicts match a naive LTLf evaluator on all short traces.
@@ -182,6 +178,7 @@ Found by reading the code, not yet confirmed by a test:
 - `langgraph_shield.py`: everything for now. The formula constructors and compiler, batch predicates, `Monitor`, `Guardrail`, and the demo.
 - `test_guardrail_z3.py`, `test_explicit_tool_nodes.py`: tests of the engine, the predicates and the callbacks.
 - `test_send_path.py`, `test_toolnode_v2.py`, `test_concurrent_tool_batches.py`: tests that run real compiled graphs.
+- `test_known_gaps.py`: the known gaps as expected-failure tests, each next to a control case that passes.
 - `example_send_gap.py`: shows the `send_router` gap from the list above.
 
 ## License
