@@ -134,7 +134,7 @@ The internal email is sent and the outside one is refused. The rule depends on h
 
 ## Known gaps
 
-Each gap is confirmed by running. All but the solver's tie-breaking have an expected-failure test, in `test_known_gaps.py` or, for the compile gap, in `test_engine_against_reference.py`.
+Each gap is confirmed by running. All but the solver's tie-breaking have an expected-failure test in `test_known_gaps.py`.
 
 - Interrupt and resume resets all monitors, because LangGraph starts a new root run on resume. The end-of-run check also fires at the pause, so rules that require something eventually report a violation for a paused run.
 - ToolNodes inside subgraphs aren't detected, so their calls run without batch checks.
@@ -143,7 +143,6 @@ Each gap is confirmed by running. All but the solver's tie-breaking have an expe
 - The trace records accepted proposals, not completions. A retried node appears twice, so a rule such as "run at most once" halts a legitimate retry.
 - A tool call that is accepted and then raises still counts as having happened, so it can satisfy a rule that requires that call.
 - `Send`s that bypass `send_router`, such as `Command(goto=Send(...))`, skip `Send`-batch rules.
-- Some rules never finish compiling. When a temporal operator sits on both sides of `U` or `R`, as in `G(p) U F(q)`, building the table can fail to terminate, so `Monitor.from_formula` does not return. Nothing unsafe runs, but setup hangs.
 - When several safe subsets are equally large, Z3 picks one arbitrarily.
 - LangGraph's ToolNode also accepts a newer per-call payload, a plain list of tool calls. The guardrail does not support it yet: it fails closed, stopping the run with a `TypeError` before any tool executes.
 

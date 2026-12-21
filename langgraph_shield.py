@@ -147,44 +147,65 @@ def show(f):
     if k == "until": return f"({show(f[1])} U {show(f[2])})"
     if k == "release": return f"({show(f[1])} R {show(f[2])})"
 
-def _simplify(f):
-    """Canonicalize and/or: flatten nesting, drop duplicates and units,
-    short-circuit on zeros, sort parts. Without the dedupe+sort, progression
-    of e.g. G(p -> F q) grows F(q) & (F(q) & G(...)) & ... forever and
-    build_table never terminates (found when compiling response-pattern
-    rules; plain a&a==a is not enough because duplicates nest)."""
+def _alternatives(f):
+    """The and/or structure at the top of f, as a set of alternatives.
+
+    Each alternative is a frozenset of parts that must all hold, and f holds
+    when at least one alternative does (disjunctive normal form).  A part is
+    any subformula that is not itself an and/or: an atom, a negated atom, or
+    a temporal formula.  TRUE is one empty alternative; FALSE is none.
+    """
     k = f[0]
-    if k not in ("and", "or"):
-        return f
-    unit, zero = (TRUE, FALSE) if k == "and" else (FALSE, TRUE)
-    seen, parts, stack = set(), [], [f[1], f[2]]
-    while stack:
-        g = stack.pop()
-        if g[0] == k:
-            stack += [g[1], g[2]]
-            continue
-        g = _simplify(g)
-        if g[0] == k:
-            stack += [g[1], g[2]]
-            continue
-        if g == zero:
-            return zero
-        if g == unit:
-            continue
-        if g not in seen:
-            seen.add(g)
-            parts.append(g)
-    if not parts:
-        return unit
-    # Formula tuples, not their human display strings, define identity. repr()
-    # gives a deterministic structural order even when two formulas display
-    # alike (for example an atom literally named "(a & b)" and the formula
-    # a & b).
-    parts.sort(key=repr)
+    if k == "true":
+        return {frozenset()}
+    if k == "false":
+        return set()
+    if k == "or":
+        return _alternatives(f[1]) | _alternatives(f[2])
+    if k == "and":
+        return {a | b
+                for a in _alternatives(f[1]) for b in _alternatives(f[2])}
+    return {frozenset([f])}
+
+
+def _join(k, parts):
     out = parts[0]
     for p in parts[1:]:
         out = (k, out, p)
     return out
+
+
+def _simplify(f):
+    """Rewrite an and/or formula into one standard shape.
+
+    The shape is the list of minimal alternatives: an alternative is dropped
+    when another one asks for a subset of its parts, because whatever
+    satisfies the stricter one already satisfies the weaker one.  An and/or
+    formula has exactly one such list, so two residual formulas with the
+    same meaning become the same state.
+
+    build_table relies on this to reach a fixed point.  The parts all come
+    from the original rule, so only finitely many shapes exist.  Merely
+    flattening and deduplicating is not enough: progression of
+    G(p) U F(q) would give F(q) | (G(p) & (F(q) | (G(p) & ...))), nested one
+    level deeper at every step.
+    """
+    if f[0] not in ("and", "or"):
+        return f
+    alternatives = _alternatives(f)
+    minimal = [a for a in alternatives
+               if not any(other < a for other in alternatives)]
+    if not minimal:
+        return FALSE
+    if frozenset() in minimal:
+        return TRUE
+    # Formula tuples, not their human display strings, define identity. repr()
+    # gives a deterministic structural order even when two formulas display
+    # alike (for example an atom literally named "(a & b)" and the formula
+    # a & b).
+    conjunctions = sorted(
+        (_join("and", sorted(a, key=repr)) for a in minimal), key=repr)
+    return _join("or", conjunctions)
 
 def _prog(f, step):
     k = f[0]

@@ -18,15 +18,14 @@ For a few hundred rules over two propositions, on every run of up to
 bound were too small for some rule, a test would fail, not pass: a state the
 engine calls "not bad" would have no satisfying run within the bound.
 
-A few rules never finish compiling (see ``RUNAWAY`` below).  They are left
-out of the comparisons and reported by an expected-failure test.
+Each rule is first checked to compile within a small number of states (see
+``compiles``).  A rule that would never finish compiling then fails a test
+instead of hanging the whole run.
 """
 import itertools
 import json
 import random
 from functools import lru_cache
-
-import pytest
 
 from langgraph_shield import (
     FALSE, TRUE, F, G, Monitor, R, U, WX, X, _prog, and_, atom, build_table,
@@ -237,11 +236,10 @@ def test_the_rule_set_is_varied():
     assert violated.count(False) > 3       # some tautologies
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "progression of some rules with a temporal operator on both sides of U "
-    "or R nests ever deeper, because and/or simplification has no "
-    "absorption step; build_table does not terminate on them"))
 def test_every_rule_compiles_to_a_finite_table():
+    # Regression: rules with a temporal operator on both sides of U or R,
+    # such as G(p) U F(q), once made build_table run without end, because
+    # their residual formulas nested one level deeper at every step.
     assert not RUNAWAY, report([show(formula) for formula in RUNAWAY])
 
 
@@ -279,7 +277,7 @@ def test_good_means_no_continuation_can_break_the_rule():
 
 
 def test_neg_is_real_negation():
-    # Uses the reference only, so it covers the runaway rules too.
+    # Uses the reference only; the engine's tables are not involved.
     mismatches = [
         f"{show(formula)}  run={run!r}"
         for formula in BASE for run in RUNS
