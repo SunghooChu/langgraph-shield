@@ -134,7 +134,7 @@ The internal email is sent and the outside one is refused. The rule depends on h
 
 ## Known gaps
 
-Each gap is confirmed by running. All but the solver's tie-breaking have an expected-failure test in `test_known_gaps.py`.
+Each gap is confirmed by running. All but the solver's tie-breaking have an expected-failure test, in `test_known_gaps.py` or, for the compile gap, in `test_engine_against_reference.py`.
 
 - Interrupt and resume resets all monitors, because LangGraph starts a new root run on resume. The end-of-run check also fires at the pause, so rules that require something eventually report a violation for a paused run.
 - ToolNodes inside subgraphs aren't detected, so their calls run without batch checks.
@@ -143,18 +143,18 @@ Each gap is confirmed by running. All but the solver's tie-breaking have an expe
 - The trace records accepted proposals, not completions. A retried node appears twice, so a rule such as "run at most once" halts a legitimate retry.
 - A tool call that is accepted and then raises still counts as having happened, so it can satisfy a rule that requires that call.
 - `Send`s that bypass `send_router`, such as `Command(goto=Send(...))`, skip `Send`-batch rules.
+- Some rules never finish compiling. When a temporal operator sits on both sides of `U` or `R`, as in `G(p) U F(q)`, building the table can fail to terminate, so `Monitor.from_formula` does not return. Nothing unsafe runs, but setup hangs.
 - When several safe subsets are equally large, Z3 picks one arbitrarily.
 - LangGraph's ToolNode also accepts a newer per-call payload, a plain list of tool calls. The guardrail does not support it yet: it fails closed, stopping the run with a `TypeError` before any tool executes.
 
 ## Roadmap
 
 **Next:**
-- Add property tests against independent oracles:
+- Add the remaining property tests against independent oracles:
   1. A refused call stays refused whatever other batches decide.
-  2. Monitor verdicts match a naive LTLf evaluator on all short traces.
-  3. Z3 and Python agree on every batch predicate.
-  4. Brute force finds no larger safe subset than Z3.
-  5. A wrong solver answer leads to a halt, never to an unsafe execution.
+  2. Z3 and Python agree on every batch predicate.
+  3. Brute force finds no larger safe subset than Z3.
+  4. A wrong solver answer leads to a halt, never to an unsafe execution.
 - API cleanup:
   - Rename `tool_enforcement` to `batch_enforcement`.
   - Add a dedicated exception for a Z3 `unknown` result.
@@ -179,6 +179,7 @@ Each gap is confirmed by running. All but the solver's tie-breaking have an expe
 - `test_guardrail_z3.py`, `test_explicit_tool_nodes.py`: tests of the engine, the predicates and the callbacks.
 - `test_send_path.py`, `test_toolnode_v2.py`, `test_concurrent_tool_batches.py`: tests that run real compiled graphs.
 - `test_known_gaps.py`: the known gaps as expected-failure tests, each next to a control case that passes.
+- `test_engine_against_reference.py`: property tests that compare the compiled rule tables with a naive LTLf evaluator, over a few hundred rules and every run of up to five steps.
 - `example_send_gap.py`: shows the `send_router` gap from the list above.
 
 ## License
